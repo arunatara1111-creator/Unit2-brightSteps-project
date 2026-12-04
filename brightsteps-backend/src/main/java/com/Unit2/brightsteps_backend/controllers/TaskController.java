@@ -7,6 +7,7 @@ import com.Unit2.brightsteps_backend.repositories.TaskRepository;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -34,7 +35,7 @@ public class TaskController {
 
     // 3. CREATE a new task
     @PostMapping
-    public Task createTask(@RequestBody Task task) {
+    public Task createTask(@Valid @RequestBody Task task) {
         return taskRepository.save(task);
     }
 

@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.validation.constraints.NotBlank;
 
 @Entity
 public class Task {
@@ -12,8 +13,13 @@ public class Task {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank(message = "Period is required")
     private String period;
+
+    @NotBlank(message = "Time is required")
     private String time;
+
+    @NotBlank(message = "Task name is required")
     private String taskName;
     private Integer sortOrder;
 
