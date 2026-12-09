@@ -3,7 +3,9 @@ package com.Unit2.brightsteps_backend.controllers;
 
 import com.Unit2.brightsteps_backend.models.Task;
 import com.Unit2.brightsteps_backend.repositories.TaskRepository;
+import com.Unit2.brightsteps_backend.repositories.ChildRepository;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,10 +17,13 @@ import jakarta.validation.Valid;
 public class TaskController {
 
     private final TaskRepository taskRepository;
+    private final ChildRepository childRepository;
+
 
     // Constructor injection
-    public TaskController(TaskRepository taskRepository) {
+    public TaskController(TaskRepository taskRepository,ChildRepository childRepository) {
         this.taskRepository = taskRepository;
+        this.childRepository = childRepository;
     }
 
     // 1. GET all tasks
@@ -61,5 +66,44 @@ public class TaskController {
     @DeleteMapping("/{id}")
     public void deleteTask(@PathVariable Long id) {
         taskRepository.deleteById(id);
+    }
+
+    @GetMapping("/child/{childId}")
+    public ResponseEntity<List<Task>> getTasksByChild(
+            @PathVariable Long childId) {
+
+        if (!childRepository.existsById(childId)) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(
+                taskRepository
+                        .findByChild_IdOrderBySortOrderAsc(childId)
+        );
+    }
+    @PostMapping("/child/{childId}")
+    public ResponseEntity<Task> createTaskForChild(
+            @PathVariable Long childId,
+            @Valid @RequestBody Task task) {
+
+        return childRepository.findById(childId)
+                .map(child -> {
+                    Task newTask = new Task(
+                            task.getPeriod(),
+                            task.getTime(),
+                            task.getTaskName(),
+                            task.getSortOrder()
+                    );
+
+                    newTask.setChild(child);
+
+
+                    Task savedTask = taskRepository.save(newTask);
+
+                    return ResponseEntity.status(201)
+                            .body(savedTask);
+                })
+                .orElseGet(() ->
+                        ResponseEntity.notFound().build());
     }
 }
