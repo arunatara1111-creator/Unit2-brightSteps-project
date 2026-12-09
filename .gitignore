@@ -1,1 +1,29 @@
 **/.env
+
+# macOS
+.DS_Store
+
+# React
+node_modules/
+dist/
+.vite/
+
+# Spring Boot
+target/
+*.class
+
+# Environment variables
+.env
+.env.*
+*.env
+!.env.example
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Other files
+*.zip
+*.log
+.gitignore.save
