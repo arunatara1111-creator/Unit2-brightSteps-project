@@ -11,7 +11,7 @@ import Home from "./pages/Home"
 import About from "./pages/About"
 import ChildView from "./pages/childProfile/ChildView";
 import ParentView from "./pages/parentProfile/ParentView";
-
+import ApiTest from "./components/ApiTest";
 
 function App() {
   document.title = "Bright Steps";
@@ -46,6 +46,8 @@ function App() {
         path="/parent-profile"
         element={<ParentView />}
       />
+
+<Route path="/api-test" element={<ApiTest />} />
 
     </Routes>
 
