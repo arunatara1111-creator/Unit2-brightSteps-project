@@ -12,269 +12,380 @@ import CompletionChart from "./CompletionChart";
 import TaskList from "./TaskList";
 import AddTaskForm from "./AddTaskForm";
 
-import { DEFAULT_TASKS } from "../data/tasks";
+import {
+  getTasks,
+  createTask,
+  updateTask,
+  deleteTask
+} from "../../services/taskService";
+
+import {
+  getChildren
+} from "../../services/childService";
+
+import {
+  getDailyProgress,
+  getWeeklyProgress
+} from "../../services/progressService";
 
 import {
   todayStr,
-  storageGet,
-  storageSet,
-  niceDay,
+  niceDay
 } from "../utils/storage";
+
 
 import { TOKENS } from "../constants/tokens";
 
 export default function ParentView() {
-  const [tasks, setTasks] = useState(DEFAULT_TASKS);
-  const [log, setLog] = useState({});
-  const [week, setWeek] = useState([]);
 
+  // Temporary parent ID until login is implemented
+  const parentId = 1;
+  
+  // Child selection
+  const [children, setChildren] = useState([]);
+  const [childId, setChildId] = useState("");
+
+  //Tasks and progress
+  const [tasks, setTasks] = useState([]);
+  const [week, setWeek] = useState([]);
+  const [done, setDone] = useState(0);
+  const [weekAvgPct, setWeekAvgPct] = useState(0);
+
+  //Add task form
   const [newLabel, setNewLabel] = useState("");
   const [newTime, setNewTime] = useState("");
   const [newPeriod, setNewPeriod] = useState("morning");
 
-  const [loading, setLoading] = useState(true);
+   // Loading and error states
+   const [loading, setLoading] = useState(true);
+   const [saving, setSaving] = useState(false);
+   const [error, setError] = useState("");
+   const [progressError, setProgressError] = useState("");
 
   const date = todayStr();
 
   // --------------------------------
-  // LOAD WEEKLY PROGRESS
+  // LOAD CHILDREN
   // --------------------------------
 
-  const loadWeek = useCallback(async (currentTasks) => {
-    try{
-      const days = [];
+  useEffect(() => {
 
-    for (let i = 6; i >= 0; i--) {
-      const d = todayStr(-i);
+    async function loadChildren() {
+      try {
+        const data = await getChildren(parentId);
 
-      const val = await storageGet(`log:${d}`);
+        setChildren(data);
 
-      const parsed = val
-        ? JSON.parse(val)
-        : {};
+        if (data.length > 0) {
+          setChildId(data[0].id);
+        } else {
+          setLoading(false);
+        }
 
-      const done = Object.values(parsed)
-        .filter(Boolean)
-        .length;
-
-      days.push({
-        date: d,
-        label: niceDay(d),
-        done,
-        total: currentTasks.length || 1,
-      });
+      } catch (error) {
+        console.error("Children load error:", error);
+        setError("Unable to load children.");
+        setLoading(false);
+      }
     }
 
-    setWeek(days);
-  }catch(error){
-    console.error("Week load error:",error);
-    setWeek([]);
-  }
-  }, []);
+    loadChildren();
+
+  }, [parentId]);
 
   // --------------------------------
-  // LOAD TASKS
+  // LOAD TASKS FROM DATABASE
   // --------------------------------
 
   const loadTasks = useCallback(async () => {
-    try{
-    const taskVal =
-      await storageGet("routine-tasks");
 
-    if (taskVal) {
-      const loadedTasks = JSON.parse(taskVal);
+    const data = await getTasks(childId);
 
-      setTasks(loadedTasks);
+    setTasks(data);
 
-      await loadWeek(loadedTasks);
-    } else {
-      await storageSet(
-        "routine-tasks",
-        DEFAULT_TASKS
+  }, [childId]);
+
+
+  // --------------------------------
+  // LOAD DAILY AND WEEKLY PROGRESS
+  // --------------------------------
+
+  const loadProgress = useCallback(async () => {
+
+    setProgressError("");
+
+    try {
+
+      const [daily, weekly] = await Promise.all([
+        getDailyProgress(childId, date),
+        getWeeklyProgress(childId, date),
+      ]);
+
+      setDone(daily.completedTasks);
+
+      setWeekAvgPct(
+        Math.round(weekly.weeklyAverage)
       );
 
-      setTasks(DEFAULT_TASKS);
+      const days = weekly.dailyProgress.map((day) => ({
+        date: day.date,
+        label: niceDay(day.date),
+        done: day.completedTasks,
+        total: day.totalTasks || 1,
+      }));
 
-      await loadWeek(DEFAULT_TASKS);
+      setWeek(days);
+
+    } catch (error) {
+
+      console.error("Progress load error:", error);
+
+      setDone(0);
+      setWeek([]);
+      setWeekAvgPct(0);
+      setProgressError("Unable to load progress data.");
     }
-  }catch(error){
-    console.error("Task load error:",error);
 
-    //Fall back to defaults so the dashboard still renders instead of crashing.
-    setTasks(DEFAULT_TASKS);
-    await loadWeek(DEFAULT_TASKS);
-  }
-  }, [loadWeek]);
+  }, [childId, date]);
 
   // --------------------------------
-  // INITIAL LOAD
+  // LOAD DASHBOARD
   // --------------------------------
 
-  useEffect(() => {
-    async function loadData() {
-      try{
+  const loadDashboard = useCallback(async () => {
+
+    if (!childId) return;
+
+    setLoading(true);
+    setError("");
+
+    try {
+
       await loadTasks();
+      await loadProgress();
 
-      const logVal =
-        await storageGet(`log:${date}`);
+    } catch (error) {
 
-      setLog(
-        logVal
-          ? JSON.parse(logVal)
-          : {}
-      );
-    }catch(error){
-      console.error("Dashboard load error:",error);
-      setLog({});
-    }finally{
+      console.error("Dashboard load error:", error);
+
+      setTasks([]);
+      setWeek([]);
+      setDone(0);
+      setWeekAvgPct(0);
+      setError("Unable to load dashboard data.");
+
+    } finally {
 
       setLoading(false);
     }
-  }
 
-    loadData();
-  }, [date, loadTasks]);
+  }, [childId, loadTasks, loadProgress]);
 
-  // --------------------------------
-  // LISTEN FOR TASK CHANGES
-  // --------------------------------
-
+  // Reload when selected child changes
   useEffect(() => {
-    const handleStorageChange = (event) => {
-      if (
-        event.detail?.key ===
-        "routine-tasks"
-      ) {
-        loadTasks();
-      }
-    };
 
-    window.addEventListener(
-      "brightsteps-storage",
-      handleStorageChange
-    );
+    loadDashboard();
 
-    return () => {
-      window.removeEventListener(
-        "brightsteps-storage",
-        handleStorageChange
-      );
-    };
-  }, [loadTasks]);
+  }, [loadDashboard]);
 
   // --------------------------------
   // ADD TASK
   // --------------------------------
 
   const addTask = async () => {
-    if (!newLabel.trim()) return;
+
+    if (
+      !newLabel.trim() ||
+      !newTime ||
+      !childId ||
+      saving
+    ) return;
+
+    setSaving(true);
+    setError("");
 
     const task = {
-      id: `t${Date.now()}`,
       period: newPeriod,
-      time: newTime || "--:--",
-      label: newLabel.trim(),
+      time: newTime,
+      taskName: newLabel.trim(),
+      sortOrder:
+        Math.max(
+          0,
+          ...tasks.map((task) => task.sortOrder || 0)
+        ) + 1,
     };
 
-    const next = [
-      ...tasks,
-      task,
-    ];
+    try {
 
-    setTasks(next);
+      await createTask(childId, task);
 
-    try{
+      setNewLabel("");
+      setNewTime("");
 
-    await storageSet(
-      "routine-tasks",
-      next
-    );
+      await loadTasks();
+      await loadProgress();
 
-    await loadWeek(next);
+    } catch (error) {
 
-    setNewLabel("");
-    setNewTime("");
-  }catch(error){
-    console.error("Add task error:",error);
-  }
+      console.error("Add task error:", error);
+      setError("Unable to add task.");
+
+    } finally {
+
+      setSaving(false);
+    }
   };
 
   // --------------------------------
   // EDIT TASK
   // --------------------------------
 
-  const editTask = async (
-    id,
-    updates
-  ) => {
-    const next = tasks.map((task) =>
-      task.id === id
-        ? {
-            ...task,
-            ...updates,
-          }
-        : task
+  const editTask = async (id, updates) => {
+
+    if (saving) return;
+
+    const existingTask = tasks.find(
+      (task) => task.id === id
     );
 
-    setTasks(next);
+    if (!existingTask) return;
 
-    try{
+    setSaving(true);
+    setError("");
 
-    // THIS is what connects
-    // Parent → Child
-    await storageSet(
-      "routine-tasks",
-      next
-    );
+    const updatedTask = {
+      period: updates.period ?? existingTask.period,
+      time: updates.time ?? existingTask.time,
+      taskName: updates.label ?? existingTask.label,
+      sortOrder: existingTask.sortOrder,
+    };
 
-    await loadWeek(next);
-  }catch(error){
-    console.error("Edit task error:",error);
-  }
-};
+    try {
+
+      await updateTask(id, updatedTask);
+
+      await loadTasks();
+      await loadProgress();
+
+    } catch (error) {
+
+      console.error("Edit task error:", error);
+      setError("Unable to update task.");
+
+    } finally {
+
+      setSaving(false);
+    }
+  };
 
   // --------------------------------
   // DELETE TASK
   // --------------------------------
 
   const removeTask = async (id) => {
-    const next = tasks.filter(
-      (task) => task.id !== id
-    );
 
-    setTasks(next);
+    if (saving) return;
 
-    try{
-    await storageSet(
-      "routine-tasks",
-      next
-    );
+    setSaving(true);
+    setError("");
 
-    await loadWeek(next);
-  }catch(error){
-    console.error("Remove task error:",error);
-  }
+    try {
+
+      await deleteTask(id);
+
+      await loadTasks();
+      await loadProgress();
+
+    } catch (error) {
+
+      console.error("Delete task error:", error);
+      setError("Unable to delete task.");
+
+    } finally {
+
+      setSaving(false);
+    }
   };
 
-  const done = tasks.filter(
-    (task) => log[task.id]
-  ).length;
+  // --------------------------------
+  // DASHBOARD UI
+  // --------------------------------
 
-  const weekAvgPct = week.length
-    ? Math.round(
-        (
-          week.reduce(
-            (sum, day) =>
-              sum + day.done / day.total,
-            0
-          ) / week.length
-        ) * 100
-      )
-    : 0;
+  return (
+    <Shell>
 
-  if (loading) {
-    return (
-      <Shell>
+      <TopBar
+        title="Parent dashboard"
+        accent={TOKENS.skyDeep}
+      />
+
+      {/* Child selection */}
+
+      <div style={{ marginBottom: 20 }}>
+
+        <label
+          htmlFor="child-select"
+          style={{
+            fontWeight: 700,
+            marginRight: 10,
+          }}
+        >
+          Select child:
+        </label>
+
+        <select
+          id="child-select"
+          value={childId}
+          disabled={loading || saving}
+          onChange={(event) => {
+
+            setLoading(true);
+            setTasks([]);
+            setWeek([]);
+            setDone(0);
+            setWeekAvgPct(0);
+
+            setChildId(Number(event.target.value));
+          }}
+          style={{
+            padding: "10px 15px",
+            borderRadius: 8,
+            border: "1px solid #ccc",
+            fontSize: 14,
+          }}
+        >
+
+          {children.length === 0 && (
+            <option value="">
+              No children available
+            </option>
+          )}
+
+          {children.map((child) => (
+            <option
+              key={child.id}
+              value={child.id}
+            >
+              {child.name}
+            </option>
+          ))}
+
+        </select>
+
+      </div>
+
+      {/* Error message */}
+
+      {error && (
+        <p role="alert" style={{ color: "red" }}>
+          {error}
+        </p>
+      )}
+
+      {/* Loading */}
+
+      {loading ? (
+
         <div
           style={{
             textAlign: "center",
@@ -284,51 +395,71 @@ export default function ParentView() {
         >
           Loading dashboard...
         </div>
-      </Shell>
-    );
-  }
 
-  return (
-    <Shell>
-      <TopBar
-        title="Parent dashboard"
-        accent={TOKENS.skyDeep}
-      />
+      ) : !childId ? (
 
-      <StatsCards
-        done={done}
-        total={tasks.length}
-        weekAvgPct={weekAvgPct}
-      />
+        <p>No child profile available.</p>
 
-      <CompletionChart week={week} />
+      ) : (
 
-      <div
-        style={{
-          fontWeight: 700,
-          fontSize: 14,
-          marginBottom: 8,
-        }}
-      >
-        Edit the routine
-      </div>
+        <>
 
-      <TaskList
-        tasks={tasks}
-        onRemove={removeTask}
-        onEdit={editTask}
-      />
+          {/* Progress statistics */}
 
-      <AddTaskForm
-        newPeriod={newPeriod}
-        setNewPeriod={setNewPeriod}
-        newTime={newTime}
-        setNewTime={setNewTime}
-        newLabel={newLabel}
-        setNewLabel={setNewLabel}
-        onAdd={addTask}
-      />
+          {progressError ? (
+
+            <p role="alert" style={{ color: "red" }}>
+              {progressError}
+            </p>
+
+          ) : (
+
+            <>
+              <StatsCards
+                done={done}
+                total={tasks.length}
+                weekAvgPct={weekAvgPct}
+              />
+
+              <CompletionChart week={week} />
+            </>
+
+          )}
+
+          {/* Routine management */}
+
+          <div
+            style={{
+              fontWeight: 700,
+              fontSize: 14,
+              marginBottom: 8,
+            }}
+          >
+            Edit the routine
+          </div>
+
+          <TaskList
+            tasks={tasks}
+            onRemove={removeTask}
+            onEdit={editTask}
+          />
+
+          <AddTaskForm
+            newPeriod={newPeriod}
+            setNewPeriod={setNewPeriod}
+            newTime={newTime}
+            setNewTime={setNewTime}
+            newLabel={newLabel}
+            setNewLabel={setNewLabel}
+            onAdd={addTask}
+          />
+
+          {saving && <p>Saving changes...</p>}
+
+        </>
+
+      )}
+
     </Shell>
   );
 }
-

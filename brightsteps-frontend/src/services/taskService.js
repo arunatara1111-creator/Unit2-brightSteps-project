@@ -13,7 +13,7 @@ export async function getTasks(childId) {
     }));
 }
 
-// CREATE a task for a specific child
+// POST - Add task
 export function createTask(childId, task) {
     return apiRequest(`/tasks/child/${childId}`, {
         method: "POST",
@@ -25,7 +25,7 @@ export function createTask(childId, task) {
 }
 
 
-// UPDATE an existing task
+// PUT - UPDATE an existing task
 export function updateTask(taskId, task) {
     return apiRequest(`/tasks/${taskId}`, {
         method: "PUT",
