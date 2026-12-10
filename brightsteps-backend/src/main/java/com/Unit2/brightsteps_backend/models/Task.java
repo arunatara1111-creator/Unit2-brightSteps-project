@@ -1,9 +1,6 @@
 package com.Unit2.brightsteps_backend.models;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 
 @Entity
@@ -22,6 +19,13 @@ public class Task {
     @NotBlank(message = "Task name is required")
     private String taskName;
     private Integer sortOrder;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @ManyToOne
+    @JoinColumn(name = "child_id")
+    private Child child;
 
     public Task() {
     }
@@ -67,5 +71,19 @@ public class Task {
 
     public void setSortOrder(Integer sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public Child getChild() {
+        return child;
+    }
+    public void setChild(Child child) {
+        this.child = child;
+    }
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 }

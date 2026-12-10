@@ -2,10 +2,14 @@ package com.Unit2.brightsteps_backend.controllers;
 
 import com.Unit2.brightsteps_backend.dto.DailyProgress;
 import com.Unit2.brightsteps_backend.dto.WeeklyProgress;
+
 import com.Unit2.brightsteps_backend.repositories.TaskRepository;
 import com.Unit2.brightsteps_backend.repositories.TaskCompletionRepository;
+import com.Unit2.brightsteps_backend.repositories.ChildRepository;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -13,37 +17,113 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/progress")
-
 public class ProgressController {
 
     private final TaskRepository taskRepository;
     private final TaskCompletionRepository completionRepository;
+    private final ChildRepository childRepository;
 
+    // Constructor injection
     public ProgressController(
             TaskRepository taskRepository,
-            TaskCompletionRepository completionRepository) {
+            TaskCompletionRepository completionRepository,
+            ChildRepository childRepository) {
 
         this.taskRepository = taskRepository;
         this.completionRepository = completionRepository;
+        this.childRepository = childRepository;
     }
 
-    // Get daily progress
-    @GetMapping("/daily")
-    public DailyProgress getDailyProgress(
-            @RequestParam LocalDate date) {
+    // 1. Daily progress for a child
+    @GetMapping("/child/{childId}/daily")
+    public ResponseEntity<DailyProgress> getDailyProgress(
+            @PathVariable Long childId,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date) {
 
-        long totalTasks = taskRepository.count();
+        if (!childRepository.existsById(childId)) {
+            return ResponseEntity.notFound().build();
+        }
 
-        long completedTasks = completionRepository
-                .countByCompletionDateAndCompletedTrue(date);
+        return ResponseEntity.ok(
+                calculateDailyProgress(childId, date)
+        );
+    }
 
-        long remainingTasks = totalTasks - completedTasks;
+    // 2. Weekly progress for a child
+    @GetMapping("/child/{childId}/weekly")
+    public ResponseEntity<WeeklyProgress> getWeeklyProgress(
+            @PathVariable Long childId,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date) {
+
+        if (!childRepository.existsById(childId)) {
+            return ResponseEntity.notFound().build();
+        }
+
+        List<DailyProgress> days = new ArrayList<>();
+
+        double totalPercentage = 0;
+        long totalStars = 0;
+
+        for (int i = 6; i >= 0; i--) {
+
+            LocalDate currentDate = date.minusDays(i);
+
+            DailyProgress progress =
+                    calculateDailyProgress(
+                            childId, currentDate
+                    );
+
+            days.add(progress);
+
+            totalPercentage += progress.percentage();
+
+            totalStars += progress.starsEarned();
+        }
+
+        double weeklyAverage =
+                Math.round(
+                        (totalPercentage / 7) * 100
+                ) / 100.0;
+
+        WeeklyProgress weeklyProgress =
+                new WeeklyProgress(
+                        date.minusDays(6),
+                        date,
+                        weeklyAverage,
+                        totalStars,
+                        days
+                );
+
+        return ResponseEntity.ok(weeklyProgress);
+    }
+
+    // 3. Reusable daily progress calculation
+    private DailyProgress calculateDailyProgress(
+            Long childId,
+            LocalDate date) {
+
+        long totalTasks =
+                taskRepository.countByChild_IdAndActiveTrue(childId);
+
+        long completedTasks =
+                completionRepository
+                        .countByTask_Child_IdAndTask_ActiveTrueAndCompletionDateAndCompletedTrue(
+                                childId, date
+                        );
+
+        long remainingTasks =
+                totalTasks - completedTasks;
 
         double percentage = totalTasks == 0
                 ? 0
                 : (completedTasks * 100.0) / totalTasks;
 
-        percentage = Math.round(percentage * 100.0) / 100.0;
+        percentage =
+                Math.round(percentage * 100) / 100.0;
 
         long starsEarned = completedTasks;
 
@@ -54,46 +134,6 @@ public class ProgressController {
                 remainingTasks,
                 percentage,
                 starsEarned
-        );
-    }
-
-    // Get progress for the last seven days
-    @GetMapping("/weekly")
-    public WeeklyProgress getWeeklyProgress(
-            @RequestParam LocalDate date) {
-
-        LocalDate startDate = date.minusDays(6);
-
-        List<DailyProgress> dailyProgress = new ArrayList<>();
-
-        double totalPercentage = 0;
-        long totalStars = 0;
-
-        for (int i = 0; i < 7; i++) {
-
-            LocalDate currentDate = startDate.plusDays(i);
-
-            DailyProgress progress =
-                    getDailyProgress(currentDate);
-
-            dailyProgress.add(progress);
-
-            totalPercentage += progress.percentage();
-
-            totalStars += progress.starsEarned();
-        }
-
-        double weeklyAverage = totalPercentage / 7;
-
-        weeklyAverage =
-                Math.round(weeklyAverage * 100.0) / 100.0;
-
-        return new WeeklyProgress(
-                startDate,
-                date,
-                weeklyAverage,
-                totalStars,
-                dailyProgress
         );
     }
 }
