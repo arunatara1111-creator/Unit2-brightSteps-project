@@ -9,4 +9,5 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     List<Task> findByChild_IdOrderBySortOrderAsc(
             Long childId
     );
+    long countByChild_Id(Long childId);
 }

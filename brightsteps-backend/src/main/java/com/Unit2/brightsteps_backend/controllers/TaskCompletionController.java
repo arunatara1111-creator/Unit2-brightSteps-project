@@ -4,7 +4,7 @@ import com.Unit2.brightsteps_backend.models.Task;
 import com.Unit2.brightsteps_backend.models.TaskCompletion;
 import com.Unit2.brightsteps_backend.repositories.TaskRepository;
 import com.Unit2.brightsteps_backend.repositories.TaskCompletionRepository;
-
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -73,5 +73,17 @@ public class TaskCompletionController {
     }
 
     public record CompletionRequest(Boolean completed) {
+    }
+    @GetMapping("/child/{childId}")
+    public List<TaskCompletion> getChildCompletions(
+            @PathVariable Long childId,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date) {
+
+        return completionRepository
+                .findByTask_Child_IdAndCompletionDate(
+                        childId, date
+                );
     }
 }
