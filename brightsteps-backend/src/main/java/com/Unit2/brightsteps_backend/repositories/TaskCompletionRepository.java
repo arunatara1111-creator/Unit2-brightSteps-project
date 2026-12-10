@@ -32,4 +32,8 @@ public interface TaskCompletionRepository
             Long childId,
             LocalDate completionDate
     );
+    long countByTask_Child_IdAndTask_ActiveTrueAndCompletionDateAndCompletedTrue(
+            Long childId,
+            LocalDate completionDate
+    );
 }

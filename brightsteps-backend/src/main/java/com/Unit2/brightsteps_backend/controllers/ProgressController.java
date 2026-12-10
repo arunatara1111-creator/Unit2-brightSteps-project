@@ -107,11 +107,11 @@ public class ProgressController {
             LocalDate date) {
 
         long totalTasks =
-                taskRepository.countByChild_Id(childId);
+                taskRepository.countByChild_IdAndActiveTrue(childId);
 
         long completedTasks =
                 completionRepository
-                        .countByTask_Child_IdAndCompletionDateAndCompletedTrue(
+                        .countByTask_Child_IdAndTask_ActiveTrueAndCompletionDateAndCompletedTrue(
                                 childId, date
                         );
 

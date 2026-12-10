@@ -20,6 +20,9 @@ public class Task {
     private String taskName;
     private Integer sortOrder;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     @ManyToOne
     @JoinColumn(name = "child_id")
     private Child child;
@@ -75,5 +78,12 @@ public class Task {
     }
     public void setChild(Child child) {
         this.child = child;
+    }
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 }
