@@ -11,7 +11,9 @@ import Home from "./pages/Home"
 import About from "./pages/About"
 import ChildView from "./pages/childProfile/ChildView";
 import ParentView from "./pages/parentProfile/ParentView";
+import Login from "./pages/Login";
 
+import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
   document.title = "Bright Steps";
@@ -38,14 +40,27 @@ function App() {
       />
       
       <Route
+          path="/login"
+          element={<Login />}
+     />
+      <Route
         path="/child-profile"
-        element={<ChildView />}
+        element={
+          <ProtectedRoute allowedRole="CHILD">
+            <ChildView />
+          </ProtectedRoute>
+        }
       />
 
       <Route
-        path="/parent-profile"
-        element={<ParentView />}
+        element={
+          <ProtectedRoute allowedRole="PARENT">
+              <ParentView />
+          </ProtectedRoute>
+      }
       />
+
+
 
     </Routes>
 
