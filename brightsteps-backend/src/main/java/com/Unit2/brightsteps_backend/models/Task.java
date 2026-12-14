@@ -76,9 +76,11 @@ public class Task {
     public Child getChild() {
         return child;
     }
+
     public void setChild(Child child) {
         this.child = child;
     }
+
     public boolean isActive() {
         return active;
     }

@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 @RestController
 @RequestMapping("/api/children")
 public class ChildController {
@@ -45,6 +47,8 @@ public class ChildController {
     }
 
     // Get all children belonging to a parent
+    @PreAuthorize("hasRole('PARENT') and " +
+            "@ownershipService.isParentOwner(authentication.name, #parentId)")
     @GetMapping("/parent/{parentId}")
     public ResponseEntity<List<Child>> getChildrenByParent(
             @PathVariable Long parentId) {

@@ -14,6 +14,8 @@ import org.springframework.security.web.SecurityFilterChain;
 
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.http.HttpMethod;
+
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -31,15 +33,68 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> auth
 
+                        // Public authentication endpoints
                         .requestMatchers(
                                 "/api/auth/csrf",
                                 "/api/auth/login"
                         ).permitAll()
 
+                        // Logged-in users
                         .requestMatchers(
-                                "/api/auth/me"
+                                "/api/auth/me",
+                                "/api/auth/logout"
                         ).authenticated()
 
+                        // Parent can view their children
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/children/parent/*"
+                        ).hasRole("PARENT")
+
+                        // Parent and child can view tasks
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/tasks/child/*"
+                        ).hasAnyRole("PARENT", "CHILD")
+
+                        // Parent can create tasks
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/tasks/child/*"
+                        ).hasRole("PARENT")
+
+                        // Parent can update tasks
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/tasks/*"
+                        ).hasRole("PARENT")
+
+                        // Parent can delete tasks
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/api/tasks/*"
+                        ).hasRole("PARENT")
+
+                        // Parent and child can view completions
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/completions/child/*"
+                        ).hasAnyRole("PARENT", "CHILD")
+
+                        // Child can complete tasks
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/completions/*"
+                        ).hasRole("CHILD")
+
+                        // Parent and child can view progress
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/progress/child/*/daily",
+                                "/api/progress/child/*/weekly"
+                        ).hasAnyRole("PARENT", "CHILD")
+
+                        // Block all other endpoints
                         .anyRequest().denyAll()
                 )
 
