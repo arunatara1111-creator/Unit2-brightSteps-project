@@ -78,7 +78,7 @@ export default function ChildView() {
             } catch (error) {
 
                 if (!active) return;
-
+    
                 console.error("Child profile error:", error);
 
                 setProfileError(
