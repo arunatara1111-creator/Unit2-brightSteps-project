@@ -82,7 +82,7 @@ export default function ChildView() {
                 console.error("Child profile error:", error);
 
                 setProfileError(
-                    "Unable to load your child profile."
+                    error.message || "Unable to load your child profile."
                 );
             }
         }
@@ -145,7 +145,7 @@ export default function ChildView() {
                 setLog({});
                 setLaunched(false);
 
-                setError("Unable to load your routine.");
+                setError(error.message || "Unable to load your routine.");
 
             } finally {
 
@@ -286,7 +286,7 @@ export default function ChildView() {
                 error
             );
 
-            setError("Unable to save task completion.");
+            setError(error.message || "Unable to save task completion.");
 
         } finally {
 
@@ -483,12 +483,14 @@ export default function ChildView() {
 
                     {/* PROGRESS CARD */}
 
+                    {!error && !loading && (
                     <ProgressCard
                         done={completedCount}
                         total={totalTasks}
                         pct={progress}
                         launched={launched}
                     />
+                    )}
 
                     {/* ALL TASKS COMPLETED */}
 
