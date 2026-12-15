@@ -48,18 +48,41 @@
     color: #334155;
 }
 
-.login-field input {
+/* Shared styling for input and dropdown */
+
+.login-field input,
+.login-field select {
     width: 100%;
     box-sizing: border-box;
     padding: 12px;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     font-size: 16px;
+    font-family: inherit;
+    background-color: white;
+    color: #334155;
 }
 
-.login-field input:focus {
+/* Focus styling */
+
+.login-field input:focus,
+.login-field select:focus {
     outline: 2px solid #0f766e;
     border-color: #0f766e;
+}
+
+/* Dropdown styling */
+
+.login-field select {
+    cursor: pointer;
+}
+
+/* Disabled fields */
+
+.login-field input:disabled,
+.login-field select:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .login-button {
