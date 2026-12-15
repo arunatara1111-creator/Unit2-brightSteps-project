@@ -36,10 +36,12 @@ import {
 
 import { TOKENS } from "../constants/tokens";
 
+import { useAuth } from "../../context/AuthContext";
+
 export default function ParentView() {
 
-  // Temporary parent ID until login is implemented
-  const parentId = 1;
+  const { user } = useAuth();
+const parentId = user.profileId;
   
   // Child selection
   const [children, setChildren] = useState([]);
@@ -71,27 +73,25 @@ export default function ParentView() {
   useEffect(() => {
 
     async function loadChildren() {
-      try {
-        const data = await getChildren(parentId);
+        try {
+            const data = await getChildren(parentId);
 
-        setChildren(data);
+            setChildren(data);
 
-        if (data.length > 0) {
-          setChildId(data[0].id);
-        } else {
-          setLoading(false);
+            if (data.length > 0) {
+                setChildId(data[0].id);
+            } else {
+                setChildId(null);
+            }
+
+        } catch (err) {
+            setError("Unable to load children.");
         }
-
-      } catch (error) {
-        console.error("Children load error:", error);
-        setError("Unable to load children.");
-        setLoading(false);
-      }
     }
 
     loadChildren();
 
-  }, [parentId]);
+}, [parentId]);
 
   // --------------------------------
   // LOAD TASKS FROM DATABASE

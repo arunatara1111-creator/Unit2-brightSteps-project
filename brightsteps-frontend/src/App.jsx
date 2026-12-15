@@ -53,6 +53,7 @@ function App() {
       />
 
       <Route
+        path="/parent-profile"
         element={
           <ProtectedRoute allowedRole="PARENT">
               <ParentView />
