@@ -20,12 +20,12 @@ export default function Navbar() {
     }
 
     async function handleLogout() {
-
+      try{
+        
         setError("");
         setLoggingOut(true);
 
-        try {
-
+        
             await logout();
 
             closeMenu();
@@ -33,8 +33,14 @@ export default function Navbar() {
             navigate("/login", { replace: true });
 
         } catch (err) {
+          if (err.status === 0) {
+            setError(
+                "Unable to connect to the server. Please try again later."
+            );
+        } else {
 
-            setError("Unable to logout. Please try again.");
+            setError(err.message || "Unable to logout. Please try again.");
+        }
 
         } finally {
 

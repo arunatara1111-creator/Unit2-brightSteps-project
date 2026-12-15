@@ -70,17 +70,20 @@ export default function Login() {
 
         } catch (err) {
 
-            if (err.status === 401) {
+            if (err.status === 0) {
 
                 setError(
-                    "Invalid credentials or login session."
+                    "Unable to connect to the server. Please try again later."
                 );
 
+            } else if (error.status === 401) {
+                setError("Invalid email or password.");
+            } else if (error.status === 403) {
+                setError("Access denied. Please try again.");
+            } else if (error.status >= 500) {
+                setError("Server error. Please try again later.");
             } else {
-
-                setError(
-                    "Unable to login. Please try again."
-                );
+                setError("Unable to login. Please try again.");
             }
 
         } finally {
