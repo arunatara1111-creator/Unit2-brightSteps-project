@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 @RestController
 @RequestMapping("/api/completions")
 public class TaskCompletionController {
@@ -35,6 +37,8 @@ public class TaskCompletionController {
     }
 
     // CREATE or UPDATE completion status
+    @PreAuthorize("hasRole('CHILD') and " +
+            "@ownershipService.canAccessTask(authentication.name, #taskId)")
     @PutMapping("/{taskId}")
     public ResponseEntity<TaskCompletion> updateCompletion(
             @PathVariable Long taskId,
@@ -74,6 +78,8 @@ public class TaskCompletionController {
 
     public record CompletionRequest(Boolean completed) {
     }
+    @PreAuthorize("hasAnyRole('PARENT', 'CHILD') and " +
+            "@ownershipService.canAccessChild(authentication.name, #childId)")
     @GetMapping("/child/{childId}")
     public List<TaskCompletion> getChildCompletions(
             @PathVariable Long childId,

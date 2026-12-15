@@ -1,6 +1,9 @@
 import { apiRequest } from "./api";
 
-// GET all children belonging to a parent
-export function getChildren(parentId) {
+export async function getChildren(parentId) {
     return apiRequest(`/children/parent/${parentId}`);
+}
+
+export async function getChild(childId) {
+    return apiRequest(`/children/${childId}`);
 }

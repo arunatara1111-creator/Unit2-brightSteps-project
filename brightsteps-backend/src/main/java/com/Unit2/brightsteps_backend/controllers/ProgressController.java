@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 @RestController
 @RequestMapping("/api/progress")
 public class ProgressController {
@@ -35,6 +36,8 @@ public class ProgressController {
     }
 
     // 1. Daily progress for a child
+    @PreAuthorize("hasAnyRole('PARENT', 'CHILD') and " +
+            "@ownershipService.canAccessChild(authentication.name, #childId)")
     @GetMapping("/child/{childId}/daily")
     public ResponseEntity<DailyProgress> getDailyProgress(
             @PathVariable Long childId,
@@ -52,6 +55,8 @@ public class ProgressController {
     }
 
     // 2. Weekly progress for a child
+    @PreAuthorize("hasAnyRole('PARENT', 'CHILD') and " +
+            "@ownershipService.canAccessChild(authentication.name, #childId)")
     @GetMapping("/child/{childId}/weekly")
     public ResponseEntity<WeeklyProgress> getWeeklyProgress(
             @PathVariable Long childId,

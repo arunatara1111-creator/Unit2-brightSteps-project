@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 @RestController
 @RequestMapping("/api/children")
 public class ChildController {
@@ -34,6 +36,8 @@ public class ChildController {
     }
 
     // Get child by ID
+    @PreAuthorize("hasAnyRole('PARENT', 'CHILD') and " +
+            "@ownershipService.canAccessChild(authentication.name, #id)")
     @GetMapping("/{id}")
     public ResponseEntity<Child> getChild(
             @PathVariable Long id) {
@@ -45,6 +49,8 @@ public class ChildController {
     }
 
     // Get all children belonging to a parent
+    @PreAuthorize("hasRole('PARENT') and " +
+            "@ownershipService.isParentOwner(authentication.name, #parentId)")
     @GetMapping("/parent/{parentId}")
     public ResponseEntity<List<Child>> getChildrenByParent(
             @PathVariable Long parentId) {
@@ -59,6 +65,8 @@ public class ChildController {
     }
 
     // Create a child for a parent
+    @PreAuthorize("hasRole('PARENT') and " +
+            "@ownershipService.isParentOwner(authentication.name, #parentId)")
     @PostMapping("/parent/{parentId}")
     public ResponseEntity<Child> createChild(
             @PathVariable Long parentId,
@@ -83,6 +91,8 @@ public class ChildController {
     }
 
     // Update child
+    @PreAuthorize("hasRole('PARENT') and " +
+            "@ownershipService.canAccessChild(authentication.name, #id)")
     @PutMapping("/{id}")
     public ResponseEntity<Child> updateChild(
             @PathVariable Long id,
@@ -105,6 +115,7 @@ public class ChildController {
     }
 
     // Delete child
+    @PreAuthorize("denyAll()")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteChild(
             @PathVariable Long id) {
@@ -119,6 +130,8 @@ public class ChildController {
     }
 
     // Count children belonging to a parent
+    @PreAuthorize("hasRole('PARENT') and " +
+            "@ownershipService.isParentOwner(authentication.name, #parentId)")
     @GetMapping("/parent/{parentId}/count")
     public ResponseEntity<Long> countChildren(
             @PathVariable Long parentId) {

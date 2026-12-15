@@ -1,53 +1,111 @@
-import {useState} from "react";
-import { NavLink } from "react-router";
+
+import { useState } from "react";
+import { NavLink, useNavigate } from "react-router";
 import { Menu, X } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import "./Navbar.css";
 
-function Navbar() {
-  const [isOpen, setIsOpen] = useState(false);
- 
-  const closeMenu = () => setIsOpen(false);
- 
+export default function Navbar() {
 
-  return (
-    <nav className="navbar">
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [error, setError] = useState("");
+    const [loggingOut, setLoggingOut] = useState(false);
 
+    const { user, logout, loading } = useAuth();
 
-<button
-        type="button"
-        className="navbar-toggle"
-        onClick={() => setIsOpen((open) => !open)}
-        aria-expanded={isOpen}
-        aria-controls="primary-navigation"
-        aria-label={isOpen ? "Close menu" : "Open menu"}
-      >
-        {isOpen ? <X size={22} /> : <Menu size={22} />}
-      </button>
-      <div
-        id="primary-navigation"
-        className={`navbar-links ${isOpen ? "open" : ""}`}
-      >
+    const navigate = useNavigate();
 
-      
-      <NavLink to="/" end onClick={closeMenu}>
-          Home
-        </NavLink>
- 
-        <NavLink to="/about" onClick={closeMenu}>
-          About
-        </NavLink>
- 
-        <NavLink to="/child-profile" onClick={closeMenu}>
-          Child Profile
-        </NavLink>
- 
-        <NavLink to="/parent-profile" onClick={closeMenu}>
-          Parent Profile
-        </NavLink>
- 
-      </div>
- 
-    </nav>
-  );
+    function closeMenu() {
+        setMenuOpen(false);
+    }
+
+    async function handleLogout() {
+
+        setError("");
+        setLoggingOut(true);
+
+        try {
+
+            await logout();
+
+            closeMenu();
+
+            navigate("/login", { replace: true });
+
+        } catch (err) {
+
+            setError("Unable to logout. Please try again.");
+
+        } finally {
+
+            setLoggingOut(false);
+        }
+    }
+
+    return (
+        <nav className="navbar">
+
+            <button
+                className="menu-toggle"
+                onClick={() => setMenuOpen(!menuOpen)}
+                aria-label="Toggle navigation menu"
+                aria-expanded={menuOpen}
+            >
+                {menuOpen ? <X /> : <Menu />}
+            </button>
+
+            <div className={`nav-links ${menuOpen ? "open" : ""}`}>
+
+                <NavLink to="/" end onClick={closeMenu}>
+                    Home
+                </NavLink>
+
+                <NavLink to="/about" onClick={closeMenu}>
+                    About
+                </NavLink>
+
+                {!loading && !user && (
+                    <NavLink to="/login" onClick={closeMenu}>
+                        Login
+                    </NavLink>
+                )}
+
+                {user?.role === "PARENT" && (
+                    <NavLink
+                        to="/parent-profile"
+                        onClick={closeMenu}
+                    >
+                        Parent Profile
+                    </NavLink>
+                )}
+
+                {user?.role === "CHILD" && (
+                    <NavLink
+                        to="/child-profile"
+                        onClick={closeMenu}
+                    >
+                        Child Profile
+                    </NavLink>
+                )}
+
+                {user && (
+                    <button
+                        className="logout-button"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                    >
+                        {loggingOut ? "Logging out..." : "Logout"}
+                    </button>
+                )}
+
+            </div>
+
+            {error && (
+                <p className="nav-error" role="alert">
+                    {error}
+                </p>
+            )}
+
+        </nav>
+    );
 }
- 
-export default Navbar;
