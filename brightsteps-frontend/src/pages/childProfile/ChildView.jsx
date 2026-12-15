@@ -13,704 +13,655 @@ import { todayStr } from "../utils/storage";
 import { TOKENS } from "../constants/tokens";
 
 import { getTasks } from "../../services/taskService";
-import { getChildren } from "../../services/childService";
+import { getChild } from "../../services/childService";
 
 import {
-  getCompletions,
-  updateCompletion,
+    getCompletions,
+    updateCompletion,
 } from "../../services/completionService";
+
+import { useAuth } from "../../context/AuthContext";
 
 export default function ChildView() {
 
-  // Temporary parent ID until authentication
-  const parentId = 1;
+    // AUTHENTICATED CHILD
 
-  // Child selection
-  const [children, setChildren] = useState([]);
-  const [childId, setChildId] = useState("");
+    const { user } = useAuth();
 
-  // Date
-  const [date, setDate] = useState(todayStr());
+    const childId = user?.profileId;
 
-  // Tasks and completion records
-  const [tasks, setTasks] = useState([]);
-  const [log, setLog] = useState({});
+    const [child, setChild] = useState(null);
+    const [profileError, setProfileError] = useState("");
 
-  // Loading and error states
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+    // DATE
 
-  // Celebration
-  const [launched, setLaunched] = useState(false);
+    const [date, setDate] = useState(todayStr());
 
-  const savingRef = useRef(false);
+    // TASKS AND COMPLETION RECORDS
 
-  // LOAD CHILDREN
+    const [tasks, setTasks] = useState([]);
+    const [log, setLog] = useState({});
 
-  useEffect(() => {
+    // LOADING AND ERROR STATES
 
-    let active = true;
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
 
-    async function loadChildren() {
+    // CELEBRATION
 
-      try {
+    const [launched, setLaunched] = useState(false);
 
-        const data = await getChildren(parentId);
+    const savingRef = useRef(false);
 
-        if (!active) return;
+    // LOAD AUTHENTICATED CHILD PROFILE
 
-        setChildren(data);
+    useEffect(() => {
 
-        if (data.length > 0) {
+        if (!childId) return;
 
-          setChildId(data[0].id);
+        let active = true;
 
-        } else {
+        setChild(null);
+        setProfileError("");
 
-          setLoading(false);
+        async function loadChild() {
 
+            try {
+
+                const data = await getChild(childId);
+
+                if (active) {
+                    setChild(data);
+                }
+
+            } catch (error) {
+
+                if (!active) return;
+
+                console.error("Child profile error:", error);
+
+                setProfileError(
+                    "Unable to load your child profile."
+                );
+            }
         }
 
-      } catch (error) {
+        loadChild();
 
-        if (!active) return;
+        return () => {
+            active = false;
+        };
 
-        console.error("Children load error:", error);
+    }, [childId]);
 
-        setError("Unable to load child profiles.");
-        setLoading(false);
+    // LOAD TASKS AND COMPLETION RECORDS
 
-      }
-    }
+    useEffect(() => {
 
-    loadChildren();
-
-    return () => {
-      active = false;
-    };
-
-  }, [parentId]);
-
-  // LOAD TASKS AND COMPLETION RECORDS
-
-  useEffect(() => {
-
-    if (!childId) return;
-
-    let active = true;
-
-    async function loadData() {
-
-      setLoading(true);
-      setError("");
-
-      try {
-
-        const [loadedTasks, loadedLog] =
-          await Promise.all([
-            getTasks(childId),
-            getCompletions(childId, date),
-          ]);
-
-        if (!active) return;
-
-        setTasks(loadedTasks);
-        setLog(loadedLog);
-
-        const allCompleted =
-          loadedTasks.length > 0 &&
-          loadedTasks.every(
-            (task) => loadedLog[task.id]
-          );
-
-        setLaunched(allCompleted);
-
-      } catch (error) {
-
-        if (!active) return;
-
-        console.error("Child data loading error:", error);
-
-        setTasks([]);
-        setLog({});
-        setLaunched(false);
-
-        setError("Unable to load your routine.");
-
-      } finally {
-
-        if (active) {
-          setLoading(false);
+        if (!childId) {
+            setLoading(false);
+            return;
         }
 
-      }
-    }
+        let active = true;
 
-    loadData();
+        async function loadData() {
 
-    return () => {
-      active = false;
-    };
+            setLoading(true);
+            setError("");
 
-  }, [childId, date]);
+            try {
 
-  // COMPLETED COUNT
+                const [loadedTasks, loadedLog] =
+                    await Promise.all([
+                        getTasks(childId),
+                        getCompletions(childId, date),
+                    ]);
 
-  const completedCount = tasks.filter(
-    (task) => log[task.id]
-  ).length;
+                if (!active) return;
 
-  const totalTasks = tasks.length;
+                setTasks(loadedTasks);
+                setLog(loadedLog);
 
-  const progress =
-    totalTasks === 0
-      ? 0
-      : Math.round(
-          (completedCount / totalTasks) * 100
-        );
+                const allCompleted =
+                    loadedTasks.length > 0 &&
+                    loadedTasks.every(
+                        (task) => loadedLog[task.id]
+                    );
 
-  // GROUP TASKS BY PERIOD
+                setLaunched(allCompleted);
 
-  const morningTasks = useMemo(
-    () =>
-      tasks.filter(
-        (task) => task.period === "morning"
-      ),
-    [tasks]
-  );
+            } catch (error) {
 
-  const eveningTasks = useMemo(
-    () =>
-      tasks.filter(
-        (task) => task.period === "evening"
-      ),
-    [tasks]
-  );
+                if (!active) return;
 
-  // CONFETTI ANIMATION
+                console.error(
+                    "Child data loading error:",
+                    error
+                );
 
-  const celebrate = () => {
+                setTasks([]);
+                setLog({});
+                setLaunched(false);
 
-    confetti({
-      particleCount: 150,
-      spread: 100,
-      startVelocity: 45,
-      origin: {
-        x: 0.5,
-        y: 0.6,
-      },
-    });
+                setError("Unable to load your routine.");
 
-    setTimeout(() => {
+            } finally {
 
-      confetti({
-        particleCount: 100,
-        spread: 140,
-        startVelocity: 35,
-        origin: {
-          x: 0.2,
-          y: 0.7,
-        },
-      });
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
 
-      confetti({
-        particleCount: 100,
-        spread: 140,
-        startVelocity: 35,
-        origin: {
-          x: 0.8,
-          y: 0.7,
-        },
-      });
+        loadData();
 
-    }, 300);
-  };
+        return () => {
+            active = false;
+        };
 
-  // COMPLETE OR UNCOMPLETE TASK
+    }, [childId, date]);
 
-  const toggleTask = async (taskId) => {
+    // COMPLETED COUNT
 
-    if (savingRef.current || loading || !childId) return;
+    const completedCount = tasks.filter(
+        (task) => log[task.id]
+    ).length;
 
-    savingRef.current = true;
+    const totalTasks = tasks.length;
 
-    setSaving(true);
-    setError("");
+    const progress =
+        totalTasks === 0
+            ? 0
+            : Math.round(
+                (completedCount / totalTasks) * 100
+            );
 
-    const completed = !log[taskId];
+    // GROUP TASKS BY PERIOD
 
-    try {
-
-      // Save completion record in MySQL
-      await updateCompletion(
-        taskId,
-        date,
-        completed
-      );
-
-      // Update React state after successful API request
-      const updatedLog = {
-        ...log,
-        [taskId]: completed,
-      };
-
-      setLog(updatedLog);
-
-      // Check whether all tasks are completed
-      const allCompleted =
-        tasks.length > 0 &&
-        tasks.every(
-          (task) => updatedLog[task.id]
-        );
-
-      setLaunched(allCompleted);
-
-      // Celebrate after completing all tasks
-      if (allCompleted && completed) {
-        celebrate();
-      }
-
-    } catch (error) {
-
-      console.error("Task completion error:", error);
-
-      setError("Unable to save task completion.");
-
-    } finally {
-
-      savingRef.current = false;
-      setSaving(false);
-
-    }
-  };
-
-  // DATE NAVIGATION
-
-  const changeDate = (amount) => {
-
-    if (savingRef.current || loading || !childId) return;
-
-    const current = new Date(`${date}T12:00:00`);
-
-    current.setDate(
-      current.getDate() + amount
+    const morningTasks = useMemo(
+        () =>
+            tasks.filter(
+                (task) => task.period === "morning"
+            ),
+        [tasks]
     );
 
-    const year = current.getFullYear();
+    const eveningTasks = useMemo(
+        () =>
+            tasks.filter(
+                (task) => task.period === "evening"
+            ),
+        [tasks]
+    );
 
-    const month = String(
-      current.getMonth() + 1
-    ).padStart(2, "0");
+    // CONFETTI ANIMATION
 
-    const day = String(
-      current.getDate()
-    ).padStart(2, "0");
+    const celebrate = () => {
 
-    const nextDate = `${year}-${month}-${day}`;
+        confetti({
+            particleCount: 150,
+            spread: 100,
+            startVelocity: 45,
+            origin: {
+                x: 0.5,
+                y: 0.6,
+            },
+        });
 
-    // Prevent navigation to future dates
-    if (nextDate > todayStr()) return;
+        setTimeout(() => {
 
-    setLoading(true);
-    setLaunched(false);
-    setDate(nextDate);
-  };
+            confetti({
+                particleCount: 100,
+                spread: 140,
+                startVelocity: 35,
+                origin: {
+                    x: 0.2,
+                    y: 0.7,
+                },
+            });
 
-  // CHANGE SELECTED CHILD
+            confetti({
+                particleCount: 100,
+                spread: 140,
+                startVelocity: 35,
+                origin: {
+                    x: 0.8,
+                    y: 0.7,
+                },
+            });
 
-  const changeChild = (event) => {
+        }, 300);
+    };
 
-    if (savingRef.current || loading) return;
+    // COMPLETE OR UNCOMPLETE TASK
 
-    const selectedId = Number(event.target.value);
+    const toggleTask = async (taskId) => {
 
-    if (!selectedId || selectedId === childId) return;
+        if (savingRef.current || loading || !childId) return;
 
-    setLoading(true);
-    setTasks([]);
-    setLog({});
-    setLaunched(false);
-    setError("");
+        savingRef.current = true;
 
-    setChildId(selectedId);
-  };
+        setSaving(true);
+        setError("");
 
-  // LOADING SCREEN
+        const completed = !log[taskId];
 
-  if (loading) {
+        try {
+
+            // Save completion record in MySQL
+
+            await updateCompletion(
+                taskId,
+                date,
+                completed
+            );
+
+            // Update React state
+
+            const updatedLog = {
+                ...log,
+                [taskId]: completed,
+            };
+
+            setLog(updatedLog);
+
+            const allCompleted =
+                tasks.length > 0 &&
+                tasks.every(
+                    (task) => updatedLog[task.id]
+                );
+
+            setLaunched(allCompleted);
+
+            if (allCompleted && completed) {
+                celebrate();
+            }
+
+        } catch (error) {
+
+            console.error(
+                "Task completion error:",
+                error
+            );
+
+            setError("Unable to save task completion.");
+
+        } finally {
+
+            savingRef.current = false;
+            setSaving(false);
+        }
+    };
+
+    // DATE NAVIGATION
+
+    const changeDate = (amount) => {
+
+        if (savingRef.current || loading || !childId) return;
+
+        const current = new Date(`${date}T12:00:00`);
+
+        current.setDate(
+            current.getDate() + amount
+        );
+
+        const year = current.getFullYear();
+
+        const month = String(
+            current.getMonth() + 1
+        ).padStart(2, "0");
+
+        const day = String(
+            current.getDate()
+        ).padStart(2, "0");
+
+        const nextDate = `${year}-${month}-${day}`;
+
+        // Prevent navigation to future dates
+
+        if (nextDate > todayStr()) return;
+
+        setLoading(true);
+        setLaunched(false);
+        setDate(nextDate);
+    };
+
+    // LOADING SCREEN
+
+    if (loading) {
+
+        return (
+
+            <Shell>
+
+                <div
+                    className="child-loading"
+                    style={{
+                        padding: "60px 20px",
+                        textAlign: "center",
+                    }}
+                >
+
+                    <Rocket
+                        size={40}
+                        color={TOKENS.sky}
+                    />
+
+                    <h2>
+                        Loading your routine...
+                    </h2>
+
+                    <p>
+                        Getting your Bright Steps ready!
+                    </p>
+
+                </div>
+
+            </Shell>
+        );
+    }
+
+    // MAIN CHILD VIEW
 
     return (
 
-      <Shell>
+        <Shell>
 
-        <div
-          className="child-loading"
-          style={{
-            padding: "60px 20px",
-            textAlign: "center",
-          }}
-        >
+            {/* TOP BAR */}
 
-          <Rocket
-            size={40}
-            color={TOKENS.sky}
-          />
+            <TopBar
+                title="My Bright Steps"
+                accent={TOKENS.skyDeep}
+            />
 
-          <h2>
-            Loading your routine...
-          </h2>
+            {/* PROFILE ERROR */}
 
-          <p>
-            Getting your Bright Steps ready!
-          </p>
+            {profileError && (
 
-        </div>
+                <p
+                    role="alert"
+                    style={{ color: "red" }}
+                >
+                    {profileError}
+                </p>
 
-      </Shell>
+            )}
 
+            {/* ERROR MESSAGE */}
+
+            {error && (
+
+                <p
+                    role="alert"
+                    style={{ color: "red" }}
+                >
+                    {error}
+                </p>
+
+            )}
+
+            {/* SAVING MESSAGE */}
+
+            {saving && (
+                <p role="status">
+                    Saving your progress...
+                </p>
+            )}
+
+            {!childId ? (
+
+                <p>No child profile available.</p>
+
+            ) : (
+
+                <>
+
+                    {/* CHILD GREETING */}
+
+                    <section className="child-greeting">
+
+                        <div>
+
+                            <h2>
+                                Hi, {child?.name || "Superstar"}! ⭐
+                            </h2>
+
+                            <p>
+                                Let's complete your Bright Steps.
+                            </p>
+
+                        </div>
+
+                        <div className="child-avatar">
+                            🌟
+                        </div>
+
+                    </section>
+
+                    {/* DATE NAVIGATION */}
+
+                    <div
+                        className="date-navigation"
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 12,
+                            marginBottom: 20,
+                        }}
+                    >
+
+                        <Button
+                            variant="secondary"
+                            onClick={() => changeDate(-1)}
+                            disabled={saving}
+                        >
+                            ← Previous
+                        </Button>
+
+                        <strong>
+
+                            {date === todayStr()
+                                ? "Today"
+                                : date}
+
+                        </strong>
+
+                        <Button
+                            variant="primary"
+                            onClick={() => changeDate(1)}
+                            disabled={
+                                saving || date >= todayStr()
+                            }
+                        >
+                            Next →
+                        </Button>
+
+                    </div>
+
+                    {/* PROGRESS CARD */}
+
+                    <ProgressCard
+                        done={completedCount}
+                        total={totalTasks}
+                        pct={progress}
+                        launched={launched}
+                    />
+
+                    {/* ALL TASKS COMPLETED */}
+
+                    {launched && (
+
+                        <div
+                            className="completion-message"
+                            style={{
+                                textAlign: "center",
+                                padding: "20px",
+                                margin: "20px 0",
+                                borderRadius: 16,
+                                background: TOKENS.cream,
+                            }}
+                        >
+
+                            <Rocket
+                                size={38}
+                                color={TOKENS.skyDeep}
+                            />
+
+                            <h2>
+                                Liftoff! 🚀
+                            </h2>
+
+                            <p>
+                                You completed every task
+                                {date === todayStr()
+                                    ? " today!"
+                                    : " for this day!"}
+                            </p>
+
+                            <div
+                                style={{
+                                    fontSize: 28,
+                                    marginTop: 8,
+                                }}
+                            >
+                                ⭐ ⭐ ⭐
+                            </div>
+
+                        </div>
+
+                    )}
+
+                    {/* MORNING TASKS */}
+
+                    {morningTasks.length > 0 && (
+
+                        <TaskGroup
+                            title="Morning"
+                            icon={<Sun size={20} />}
+                            tasks={morningTasks}
+                            log={log}
+                            onToggle={toggleTask}
+                        />
+
+                    )}
+
+                    {/* EVENING TASKS */}
+
+                    {eveningTasks.length > 0 && (
+
+                        <TaskGroup
+                            title="Evening"
+                            icon={<Moon size={20} />}
+                            tasks={eveningTasks}
+                            log={log}
+                            onToggle={toggleTask}
+                        />
+
+                    )}
+
+                    {/* NO TASKS */}
+
+                    {tasks.length === 0 && !error && (
+
+                        <div
+                            className="empty-tasks"
+                            style={{
+                                textAlign: "center",
+                                padding: 40,
+                            }}
+                        >
+
+                            <div style={{ fontSize: 50 }}>
+                                🌱
+                            </div>
+
+                            <h2>
+                                No tasks yet
+                            </h2>
+
+                            <p>
+                                Ask your parent to add
+                                some Bright Steps.
+                            </p>
+
+                        </div>
+
+                    )}
+
+                    {/* ENCOURAGEMENT */}
+
+                    {tasks.length > 0 && !launched && (
+
+                        <div
+                            className="encouragement"
+                            style={{
+                                textAlign: "center",
+                                marginTop: 24,
+                                padding: 16,
+                            }}
+                        >
+
+                            {progress === 0 && (
+
+                                <>
+
+                                    <div style={{ fontSize: 28 }}>
+                                        🌈
+                                    </div>
+
+                                    <p>
+                                        Ready to get started?
+                                        You've got this!
+                                    </p>
+
+                                </>
+
+                            )}
+
+                            {progress > 0 && progress < 50 && (
+
+                                <>
+
+                                    <div style={{ fontSize: 28 }}>
+                                        💪
+                                    </div>
+
+                                    <p>
+                                        Great start!
+                                        Keep going!
+                                    </p>
+
+                                </>
+
+                            )}
+
+                            {progress >= 50 && progress < 100 && (
+
+                                <>
+
+                                    <div style={{ fontSize: 28 }}>
+                                        ⭐
+                                    </div>
+
+                                    <p>
+                                        You're more than halfway there!
+                                    </p>
+
+                                </>
+
+                            )}
+
+                        </div>
+
+                    )}
+
+                </>
+
+            )}
+
+        </Shell>
     );
-  }
-
-  // MAIN CHILD VIEW
-
-  return (
-
-    <Shell>
-
-      {/* TOP BAR */}
-
-      <TopBar
-        title="My Bright Steps"
-        accent={TOKENS.skyDeep}
-      />
-
-      {/* CHILD SELECTION */}
-
-      <div style={{ marginBottom: 20 }}>
-
-        <label
-          htmlFor="child-select"
-          style={{
-            fontWeight: 700,
-            marginRight: 10,
-          }}
-        >
-          Select child:
-        </label>
-
-        <select
-          id="child-select"
-          value={childId}
-          disabled={saving || loading}
-          onChange={changeChild}
-          style={{
-            padding: "10px 15px",
-            borderRadius: 8,
-            border: "1px solid #ccc",
-            fontSize: 14,
-          }}
-        >
-
-          {children.length === 0 && (
-            <option value="">
-              No children available
-            </option>
-          )}
-
-          {children.map((child) => (
-
-            <option
-              key={child.id}
-              value={child.id}
-            >
-              {child.name}
-            </option>
-
-          ))}
-
-        </select>
-
-      </div>
-
-      {/* ERROR MESSAGE */}
-
-      {error && (
-
-        <p
-          role="alert"
-          style={{ color: "red" }}
-        >
-          {error}
-        </p>
-
-      )}
-
-      {/* SAVING MESSAGE */}
-
-      {saving && (
-        <p role="status">
-          Saving your progress...
-        </p>
-      )}
-
-      {!childId ? (
-
-        <p>No child profile available.</p>
-
-      ) : (
-
-        <>
-
-          {/* CHILD GREETING */}
-
-          <section className="child-greeting">
-
-            <div>
-
-              <h2>
-                Hi, {
-                  children.find(
-                    (child) => child.id === childId
-                  )?.name || "Superstar"
-                }! ⭐
-              </h2>
-
-              <p>
-                Let's complete your Bright Steps.
-              </p>
-
-            </div>
-
-            <div className="child-avatar">
-              🌟
-            </div>
-
-          </section>
-
-          {/* DATE NAVIGATION */}
-
-          <div
-            className="date-navigation"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              marginBottom: 20,
-            }}
-          >
-
-            <Button
-              variant="secondary"
-              onClick={() => changeDate(-1)}
-              disabled={saving}
-            >
-              ← Previous
-            </Button>
-
-            <strong>
-
-              {date === todayStr()
-                ? "Today"
-                : date}
-
-            </strong>
-
-            <Button
-              variant="primary"
-              onClick={() => changeDate(1)}
-              disabled={
-                saving || date >= todayStr()
-              }
-            >
-              Next →
-            </Button>
-
-          </div>
-
-          {/* PROGRESS CARD */}
-
-          <ProgressCard
-            done={completedCount}
-            total={totalTasks}
-            pct={progress}
-            launched={launched}
-          />
-
-          {/* ALL TASKS COMPLETED */}
-
-          {launched && (
-
-            <div
-              className="completion-message"
-              style={{
-                textAlign: "center",
-                padding: "20px",
-                margin: "20px 0",
-                borderRadius: 16,
-                background: TOKENS.cream,
-              }}
-            >
-
-              <Rocket
-                size={38}
-                color={TOKENS.skyDeep}
-              />
-
-              <h2>
-                Liftoff! 🚀
-              </h2>
-
-              <p>
-                You completed every task
-                {date === todayStr()
-                  ? " today!"
-                  : " for this day!"}
-              </p>
-
-              <div
-                style={{
-                  fontSize: 28,
-                  marginTop: 8,
-                }}
-              >
-                ⭐ ⭐ ⭐
-              </div>
-
-            </div>
-
-          )}
-
-          {/* MORNING TASKS */}
-
-          {morningTasks.length > 0 && (
-
-            <TaskGroup
-              title="Morning"
-              icon={<Sun size={20} />}
-              tasks={morningTasks}
-              log={log}
-              onToggle={toggleTask}
-            />
-
-          )}
-
-          {/* EVENING TASKS */}
-
-          {eveningTasks.length > 0 && (
-
-            <TaskGroup
-              title="Evening"
-              icon={<Moon size={20} />}
-              tasks={eveningTasks}
-              log={log}
-              onToggle={toggleTask}
-            />
-
-          )}
-
-          {/* NO TASKS */}
-
-          {tasks.length === 0 && !error && (
-
-            <div
-              className="empty-tasks"
-              style={{
-                textAlign: "center",
-                padding: 40,
-              }}
-            >
-
-              <div style={{ fontSize: 50 }}>
-                🌱
-              </div>
-
-              <h2>
-                No tasks yet
-              </h2>
-
-              <p>
-                Ask your parent to add
-                some Bright Steps.
-              </p>
-
-            </div>
-
-          )}
-
-          {/* ENCOURAGEMENT */}
-
-          {tasks.length > 0 && !launched && (
-
-            <div
-              className="encouragement"
-              style={{
-                textAlign: "center",
-                marginTop: 24,
-                padding: 16,
-              }}
-            >
-
-              {progress === 0 && (
-
-                <>
-
-                  <div style={{ fontSize: 28 }}>
-                    🌈
-                  </div>
-
-                  <p>
-                    Ready to get started?
-                    You've got this!
-                  </p>
-
-                </>
-
-              )}
-
-              {progress > 0 && progress < 50 && (
-
-                <>
-
-                  <div style={{ fontSize: 28 }}>
-                    💪
-                  </div>
-
-                  <p>
-                    Great start!
-                    Keep going!
-                  </p>
-
-                </>
-
-              )}
-
-              {progress >= 50 && progress < 100 && (
-
-                <>
-
-                  <div style={{ fontSize: 28 }}>
-                    ⭐
-                  </div>
-
-                  <p>
-                    You're more than halfway there!
-                  </p>
-
-                </>
-
-              )}
-
-            </div>
-
-          )}
-
-        </>
-
-      )}
-
-    </Shell>
-
-  );
 }
