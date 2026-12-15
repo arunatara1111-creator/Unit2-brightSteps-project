@@ -85,7 +85,7 @@ const parentId = user.profileId;
             }
 
         } catch (err) {
-            setError("Unable to load children.");
+            setError(err.message || "Unable to load children.");
         }
     }
 
@@ -166,13 +166,13 @@ const parentId = user.profileId;
 
     } catch (error) {
 
-      console.error("Dashboard load error:", error);
+      console.error(error.message || "Dashboard load error:", error);
 
       setTasks([]);
       setWeek([]);
       setDone(0);
       setWeekAvgPct(0);
-      setError("Unable to load dashboard data.");
+      setError(error.message || "Unable to load dashboard data.");
 
     } finally {
 
@@ -228,7 +228,7 @@ const parentId = user.profileId;
     } catch (error) {
 
       console.error("Add task error:", error);
-      setError("Unable to add task.");
+      setError(error.message || "Unable to add task.");
 
     } finally {
 
@@ -270,7 +270,7 @@ const parentId = user.profileId;
     } catch (error) {
 
       console.error("Edit task error:", error);
-      setError("Unable to update task.");
+      setError(error.message || "Unable to update task.");
 
     } finally {
 
@@ -299,7 +299,7 @@ const parentId = user.profileId;
     } catch (error) {
 
       console.error("Delete task error:", error);
-      setError("Unable to delete task.");
+      setError(error.message || "Unable to delete task.");
 
     } finally {
 
